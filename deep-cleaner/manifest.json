@@ -1,0 +1,31 @@
+{
+	"manifest_version": 3,
+	"name": "深度缓存清理专家",
+	"version": "1.0.1",
+	"description": "一键清理Chrome缓存、Cookie、历史记录等冗余数据",
+	"permissions": [
+		"browsingData",
+		"storage",
+		"alarms",
+		"notifications",
+		"activeTab",
+		"scripting",
+		"tabs"
+	],
+	"background": {
+		"service_worker": "background.js"
+	},
+	"action": {
+		"default_popup": "popup.html",
+		"default_icon": {
+			"16": "icons/icon16.png",
+			"48": "icons/icon48.png",
+			"128": "icons/icon128.png"
+		}
+	},
+	"icons": {
+		"16": "icons/icon16.png",
+		"48": "icons/icon48.png",
+		"128": "icons/icon128.png"
+	}
+}

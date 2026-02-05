@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>深度缓存清理</title>
+    <link rel="stylesheet" href="popup.css">
+</head>
+
+<body>
+    <div class="container">
+        <!-- 清理选项 -->
+        <div class="clean-options">
+            <div class="clean-options">
+                <label class="option-item">
+                    <input type="checkbox" checked data-type="cache"> 缓存文件
+                </label>
+                <label class="option-item">
+                    <input type="checkbox" checked data-type="cookies"> Cookie
+                </label>
+                <label class="option-item">
+                    <input type="checkbox" data-type="history"> 浏览历史
+                </label>
+                <label class="option-item">
+                    <input type="checkbox" data-type="downloads"> 下载记录
+                </label>
+                <label class="option-item">
+                    <input type="checkbox" checked data-type="localStorage"> Local Storage
+                </label>
+                <label class="option-item">
+                    <input type="checkbox" checked data-type="sessionStorage"> Session Storage
+                </label>
+                <label class="option-item">
+                    <input type="checkbox" checked data-type="indexedDB"> IndexedDB
+                </label>
+            </div>
+        </div>
+
+        <!-- 时间范围选择 -->
+        <div class="time-range">
+            <label for="timeRange">清理时间范围:</label>
+            <select id="timeRange">
+                <option value="900000">过去15分钟</option>
+                <option value="1800000">过去半小时</option>
+                <option value="86400000">过去24小时</option>
+                <option value="604800000">过去7天</option>
+                <option value="2592000000">过去30天</option>
+                <option value="0">所有时间</option>
+            </select>
+        </div>
+
+        <!-- 清理状态与操作 -->
+        <div class="action-area">
+            <button id="cleanBtn" class="clean-btn">开始清理</button>
+            <div id="status" class="status"></div>
+            <div id="sizeInfo" class="size-info"></div>
+        </div>
+
+        <!-- 统计信息 -->
+        <div class="stats">
+            <div class="stat-item">
+                <span class="stat-label">清理次数:</span>
+                <span id="cleanCount" class="stat-value">0</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">总释放空间:</span>
+                <span id="totalFreed" class="stat-value">0 B</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">上次清理:</span>
+                <span id="lastClean" class="stat-value">从未</span>
+            </div>
+        </div>
+
+        <!-- 设置区域 -->
+        <div class="settings">
+            <label class="setting-item">
+                <input type="checkbox" id="autoClean"> 启用自动清理
+            </label>
+            <div id="autoCleanOptions" class="auto-clean-options">
+                <label for="autoCleanInterval">自动清理间隔:</label>
+                <select id="autoCleanInterval">
+                    <option value="1">每天</option>
+                    <option value="7" selected>每周</option>
+                    <option value="30">每月</option>
+                </select>
+            </div>
+        </div>
+    </div>
+    <script src="popup.js"></script>
+</body>
+
+</html>
