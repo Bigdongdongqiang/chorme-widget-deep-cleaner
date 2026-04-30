@@ -1,50 +1,90 @@
-// background.js
-// 后台服务工作线程，处理扩展的后台任务
+// background.js - 后台服务工作线程
+// 处理扩展的后台任务、清理逻辑和消息通信
 
-// 安装时初始化存储
+const DEFAULT_SETTINGS = {
+    autoClean: false,
+    autoCleanInterval: 7,
+    notification: true
+};
+
+const DEFAULT_DATA_TYPES = {
+    cache: true,
+    cookies: true,
+    localStorage: true,
+    sessionStorage: true,
+    indexedDB: true,
+    history: false,
+    downloads: false
+};
+
 chrome.runtime.onInstalled.addListener((details) => {
     if (details.reason === 'install') {
-        // 初始化存储数据
-        chrome.storage.local.set({
-            cleanCount: 0,
-            totalFreed: 0,
-            lastClean: null,
-            settings: {
-                autoClean: false,
-                autoCleanInterval: 7, // 天
-                notification: true
-            }
-        });
-
-        // 显示欢迎通知
-        chrome.notifications.create({
-            type: 'basic',
-            iconUrl: 'icons/icon48.png',
+        initializeStorage();
+        
+        showNotification({
             title: '深度缓存清理专家',
             message: '感谢安装！点击扩展图标开始清理浏览器缓存。'
         });
     } else if (details.reason === 'update') {
-        // 显示更新通知
-        chrome.notifications.create({
-            type: 'basic',
-            iconUrl: 'icons/icon48.png',
+        migrateStorage();
+        
+        showNotification({
             title: '深度缓存清理专家已更新',
-            message: '新版本修复了存储清理问题，提升了清理效果。'
+            message: '新版本支持白名单、深色主题和详细统计功能。'
         });
     }
 });
 
-// 检查是否需要自动清理
+function initializeStorage() {
+    chrome.storage.local.set({
+        cleanCount: 0,
+        totalFreed: 0,
+        lastClean: null,
+        cleanHistory: [],
+        whitelist: [],
+        settings: DEFAULT_SETTINGS,
+        theme: 'light'
+    });
+}
+
+function migrateStorage() {
+    chrome.storage.local.get(null, (result) => {
+        const updates = {};
+        
+        if (!result.whitelist) updates.whitelist = [];
+        if (!result.cleanHistory) updates.cleanHistory = [];
+        if (!result.theme) updates.theme = 'light';
+        
+        if (!result.settings) {
+            updates.settings = DEFAULT_SETTINGS;
+        } else {
+            updates.settings = { ...DEFAULT_SETTINGS, ...result.settings };
+        }
+        
+        if (Object.keys(updates).length > 0) {
+            chrome.storage.local.set(updates);
+        }
+    });
+}
+
+function showNotification(options) {
+    chrome.notifications.create({
+        type: 'basic',
+        iconUrl: 'icons/icon48.png',
+        title: options.title,
+        message: options.message
+    });
+}
+
 function checkAutoClean() {
     chrome.storage.local.get(['settings', 'lastClean'], (result) => {
-        const settings = result.settings || { autoClean: false, autoCleanInterval: 7 };
+        const settings = result.settings || DEFAULT_SETTINGS;
 
         if (settings.autoClean && result.lastClean) {
             const lastCleanDate = new Date(result.lastClean);
             const now = new Date();
             const daysSinceLastClean = Math.floor((now - lastCleanDate) / (1000 * 60 * 60 * 24));
 
-            // 如果超过自动清理间隔，执行清理
             if (daysSinceLastClean >= settings.autoCleanInterval) {
                 performAutoClean();
             }
@@ -52,55 +92,35 @@ function checkAutoClean() {
     });
 }
 
-// 执行自动清理
 async function performAutoClean() {
-    // 默认清理选项
     const dataTypes = {
         cache: true,
         cookies: true,
         localStorage: true,
         sessionStorage: true,
-        indexedDB: true
+        indexedDB: true,
+        history: false,
+        downloads: false
     };
 
     try {
-        // 清理常规浏览数据
-        const browsingDataTypes = {
-            cache: dataTypes.cache,
-            cookies: dataTypes.cookies,
-            history: false,
-            downloads: false
-        };
-
-        await clearBrowsingData(browsingDataTypes);
-
-        // 清理存储数据
-        await clearStorageData(dataTypes);
-
-        // 估算清理大小
-        const estimatedSize = calculateEstimatedSize(dataTypes);
-
-        // 更新统计信息
-        await updateCleanStats(estimatedSize);
-
-        // 显示清理通知
-        if (result.settings.notification) {
-            chrome.notifications.create({
-                type: 'basic',
-                iconUrl: 'icons/icon48.png',
-                title: '自动清理完成',
-                message: `已自动清理 ${formatSize(estimatedSize)} 的缓存数据，提升浏览器性能。`
-            });
-        }
+        const result = await performManualClean(dataTypes, 0, true);
+        
+        chrome.storage.local.get(['settings'], (storageResult) => {
+            if (storageResult.settings && storageResult.settings.notification) {
+                showNotification({
+                    title: '自动清理完成',
+                    message: `已自动清理 ${formatSize(result.size)} 的缓存数据。`
+                });
+            }
+        });
     } catch (error) {
         console.error('自动清理失败:', error);
     }
 }
 
-// 执行手动清理
-async function performManualClean(dataTypes) {
+async function performManualClean(dataTypes, timeRange = 0, isAutoClean = false) {
     try {
-        // 清理常规浏览数据
         const browsingDataTypes = {
             cache: dataTypes.cache || false,
             cookies: dataTypes.cookies || false,
@@ -108,16 +128,25 @@ async function performManualClean(dataTypes) {
             downloads: dataTypes.downloads || false
         };
 
-        await clearBrowsingData(browsingDataTypes);
+        const whitelist = await getWhitelist();
+        
+        if (browsingDataTypes.cache || browsingDataTypes.cookies || 
+            browsingDataTypes.history || browsingDataTypes.downloads) {
+            await clearBrowsingData(browsingDataTypes, timeRange, whitelist);
+        }
 
-        // 清理存储数据
-        await clearStorageData(dataTypes);
+        const storageDataTypes = {
+            localStorage: dataTypes.localStorage || false,
+            sessionStorage: dataTypes.sessionStorage || false,
+            indexedDB: dataTypes.indexedDB || false
+        };
 
-        // 估算清理大小
+        if (storageDataTypes.localStorage || storageDataTypes.sessionStorage || storageDataTypes.indexedDB) {
+            await clearStorageData(storageDataTypes, whitelist);
+        }
+
         const estimatedSize = calculateEstimatedSize(dataTypes);
-
-        // 更新统计信息
-        const stats = await updateCleanStats(estimatedSize);
+        const stats = await updateCleanStats(estimatedSize, dataTypes);
 
         return {
             success: true,
@@ -126,6 +155,7 @@ async function performManualClean(dataTypes) {
             totalFreed: stats.totalFreed
         };
     } catch (error) {
+        console.error('清理失败:', error);
         return {
             success: false,
             error: error.message
@@ -133,10 +163,19 @@ async function performManualClean(dataTypes) {
     }
 }
 
-// 清理浏览数据
-function clearBrowsingData(dataTypes) {
-    return new Promise((resolve, reject) => {
-        const timeRange = 0; // 清理所有时间范围
+async function getWhitelist() {
+    return new Promise((resolve) => {
+        chrome.storage.local.get(['whitelist'], (result) => {
+            resolve(result.whitelist || []);
+        });
+    });
+}
+
+function clearBrowsingData(dataTypes, timeRange, whitelist) {
+    return new Promise(async (resolve, reject) => {
+        if (dataTypes.cookies && whitelist.length > 0) {
+            await protectWhitelistedCookies(whitelist);
+        }
 
         chrome.browsingData.remove({ since: timeRange }, dataTypes, () => {
             if (chrome.runtime.lastError) {
@@ -148,59 +187,171 @@ function clearBrowsingData(dataTypes) {
     });
 }
 
-// 清理存储数据（localStorage, sessionStorage, IndexedDB）
-async function clearStorageData(dataTypes) {
-    // 获取所有打开的标签页
+async function protectWhitelistedCookies(whitelist) {
+    return new Promise((resolve) => {
+        chrome.cookies.getAll({}, (cookies) => {
+            const protectedCookies = cookies.filter(cookie => {
+                return whitelist.some(domain => {
+                    const cookieDomain = cookie.domain.replace(/^\./, '');
+                    return cookieDomain === domain || cookieDomain.endsWith('.' + domain);
+                });
+            });
+
+            const savedCookies = protectedCookies.map(cookie => ({
+                url: getCookieUrl(cookie),
+                name: cookie.name,
+                value: cookie.value,
+                domain: cookie.domain,
+                path: cookie.path,
+                secure: cookie.secure,
+                httpOnly: cookie.httpOnly,
+                expirationDate: cookie.expirationDate,
+                sameSite: cookie.sameSite
+            }));
+
+            chrome.storage.local.set({ protectedCookies: savedCookies }, () => {
+                resolve();
+            });
+        });
+    });
+}
+
+function getCookieUrl(cookie) {
+    const protocol = cookie.secure ? 'https://' : 'http://';
+    const domain = cookie.domain.startsWith('.') ? cookie.domain.slice(1) : cookie.domain;
+    return `${protocol}${domain}${cookie.path}`;
+}
+
+async function restoreWhitelistedCookies() {
+    return new Promise((resolve) => {
+        chrome.storage.local.get(['protectedCookies'], (result) => {
+            const protectedCookies = result.protectedCookies || [];
+            
+            if (protectedCookies.length === 0) {
+                resolve();
+                return;
+            }
+
+            let restored = 0;
+            protectedCookies.forEach(cookieData => {
+                const setDetails = {
+                    url: cookieData.url,
+                    name: cookieData.name,
+                    value: cookieData.value,
+                    path: cookieData.path,
+                    secure: cookieData.secure,
+                    httpOnly: cookieData.httpOnly
+                };
+
+                if (cookieData.expirationDate) {
+                    setDetails.expirationDate = cookieData.expirationDate;
+                }
+
+                if (cookieData.sameSite && cookieData.sameSite !== 'unspecified') {
+                    setDetails.sameSite = cookieData.sameSite;
+                }
+
+                chrome.cookies.set(setDetails, () => {
+                    if (chrome.runtime.lastError) {
+                        console.warn('恢复 Cookie 失败:', cookieData.name, chrome.runtime.lastError);
+                    }
+                    if (++restored >= protectedCookies.length) {
+                        chrome.storage.local.remove('protectedCookies', resolve);
+                    }
+                });
+            });
+
+            if (protectedCookies.length === 0) {
+                resolve();
+            }
+        });
+    });
+}
+
+async function clearStorageData(dataTypes, whitelist) {
     const tabs = await chrome.tabs.query({});
 
-    // 对每个标签页执行清理脚本
     for (const tab of tabs) {
         try {
-            // 跳过特殊协议的标签页
-            if (!tab.url || tab.url.startsWith('chrome://') || tab.url.startsWith('about:')) {
+            if (!tab.url || tab.url.startsWith('chrome://') || 
+                tab.url.startsWith('about:') || 
+                tab.url.startsWith('chrome-extension:')) {
                 continue;
             }
 
-            // 清理localStorage和sessionStorage
+            let shouldSkip = false;
+            try {
+                const urlObj = new URL(tab.url);
+                const tabDomain = urlObj.hostname.replace(/^www\./, '');
+                
+                shouldSkip = whitelist.some(domain => {
+                    return tabDomain === domain || tabDomain.endsWith('.' + domain);
+                });
+            } catch (e) {
+                console.warn('无法解析 URL:', tab.url);
+            }
+
+            if (shouldSkip) {
+                continue;
+            }
+
             if (dataTypes.localStorage || dataTypes.sessionStorage) {
                 await chrome.scripting.executeScript({
                     target: { tabId: tab.id },
                     func: (clearLS, clearSS) => {
-                        if (clearLS) localStorage.clear();
-                        if (clearSS) sessionStorage.clear();
-                        return { success: true };
+                        try {
+                            if (clearLS && typeof localStorage !== 'undefined') {
+                                localStorage.clear();
+                            }
+                            if (clearSS && typeof sessionStorage !== 'undefined') {
+                                sessionStorage.clear();
+                            }
+                            return { success: true };
+                        } catch (e) {
+                            return { success: false, error: e.message };
+                        }
                     },
                     args: [dataTypes.localStorage, dataTypes.sessionStorage]
                 });
             }
 
-            // 清理IndexedDB
             if (dataTypes.indexedDB) {
                 await chrome.scripting.executeScript({
                     target: { tabId: tab.id },
-                    func: () => {
-                        return new Promise((resolve) => {
-                            const req = indexedDB.webkitGetDatabaseNames();
-                            req.onsuccess = (e) => {
-                                const dbNames = e.target.result;
-                                let remaining = dbNames.length;
+                    func: async () => {
+                        try {
+                            if (typeof indexedDB === 'undefined') {
+                                return { success: true };
+                            }
 
-                                if (remaining === 0) {
-                                    resolve({ success: true });
-                                    return;
-                                }
-
-                                dbNames.forEach(name => {
-                                    const deleteReq = indexedDB.deleteDatabase(name);
-                                    deleteReq.onsuccess = deleteReq.onerror = () => {
-                                        if (--remaining === 0) {
-                                            resolve({ success: true });
-                                        }
-                                    };
+                            let dbNames = [];
+                            
+                            if (indexedDB.databases) {
+                                const databases = await indexedDB.databases();
+                                dbNames = databases.map(db => db.name);
+                            } else if (indexedDB.webkitGetDatabaseNames) {
+                                const req = indexedDB.webkitGetDatabaseNames();
+                                dbNames = await new Promise((resolve, reject) => {
+                                    req.onsuccess = (e) => resolve(Array.from(e.target.result));
+                                    req.onerror = () => reject(req.error);
                                 });
-                            };
-                            req.onerror = () => resolve({ success: false, error: req.error });
-                        });
+                            }
+
+                            if (dbNames.length === 0) {
+                                return { success: true };
+                            }
+
+                            for (const name of dbNames) {
+                                await new Promise((resolve) => {
+                                    const deleteReq = indexedDB.deleteDatabase(name);
+                                    deleteReq.onsuccess = deleteReq.onerror = () => resolve();
+                                });
+                            }
+
+                            return { success: true };
+                        } catch (e) {
+                            return { success: false, error: e.message };
+                        }
                     }
                 });
             }
@@ -210,32 +361,51 @@ async function clearStorageData(dataTypes) {
     }
 }
 
-// 估算清理大小
 function calculateEstimatedSize(dataTypes) {
     let size = 0;
-    // 根据清理类型估算大小（实际应用中可根据统计数据优化）
-    if (dataTypes.cache) size += 5 * 1024 * 1024; // 估算5MB缓存
-    if (dataTypes.cookies) size += 500 * 1024; // 估算500KB Cookie
-    if (dataTypes.history) size += 2 * 1024 * 1024; // 估算2MB历史记录
-    if (dataTypes.downloads) size += 1 * 1024 * 1024; // 估算1MB下载记录
-    if (dataTypes.localStorage) size += 1 * 1024 * 1024; // 估算1MB Local Storage
-    if (dataTypes.sessionStorage) size += 1 * 1024 * 1024; // 估算1MB Session Storage
-    if (dataTypes.indexedDB) size += 5 * 1024 * 1024; // 估算5MB IndexedDB
+    const estimates = {
+        cache: 10 * 1024 * 1024,
+        cookies: 500 * 1024,
+        history: 3 * 1024 * 1024,
+        downloads: 1 * 1024 * 1024,
+        localStorage: 2 * 1024 * 1024,
+        sessionStorage: 500 * 1024,
+        indexedDB: 10 * 1024 * 1024
+    };
+
+    for (const [type, estimate] of Object.entries(estimates)) {
+        if (dataTypes[type]) {
+            size += estimate;
+        }
+    }
+
     return size;
 }
 
-// 更新清理统计信息
-function updateCleanStats(size) {
+function updateCleanStats(size, dataTypes) {
     return new Promise((resolve) => {
-        chrome.storage.local.get(['cleanCount', 'totalFreed'], (result) => {
+        chrome.storage.local.get(['cleanCount', 'totalFreed', 'cleanHistory'], (result) => {
             const newCount = (result.cleanCount || 0) + 1;
             const newTotalFreed = (result.totalFreed || 0) + size;
             const now = Date.now();
 
+            const historyItem = {
+                timestamp: now,
+                size: size,
+                dataTypes: Object.keys(dataTypes).filter(key => dataTypes[key])
+            };
+
+            let cleanHistory = result.cleanHistory || [];
+            cleanHistory.unshift(historyItem);
+            if (cleanHistory.length > 50) {
+                cleanHistory = cleanHistory.slice(0, 50);
+            }
+
             chrome.storage.local.set({
                 cleanCount: newCount,
                 totalFreed: newTotalFreed,
-                lastClean: now
+                lastClean: now,
+                cleanHistory: cleanHistory
             }, () => {
                 resolve({ cleanCount: newCount, totalFreed: newTotalFreed });
             });
@@ -243,7 +413,6 @@ function updateCleanStats(size) {
     });
 }
 
-// 格式化大小
 function formatSize(bytes) {
     if (bytes < 1024) return `${bytes} B`;
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -251,34 +420,81 @@ function formatSize(bytes) {
     return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
 }
 
-// 设置定期检查自动清理（每天检查一次）
+async function getStorageUsage() {
+    return new Promise((resolve) => {
+        chrome.storage.local.getBytesInUse(null, (bytes) => {
+            resolve(bytes);
+        });
+    });
+}
+
+async function performFullClean(timeRange = 0) {
+    const allDataTypes = {
+        cache: true,
+        cookies: true,
+        localStorage: true,
+        sessionStorage: true,
+        indexedDB: true,
+        history: true,
+        downloads: true
+    };
+
+    return performManualClean(allDataTypes, timeRange, false);
+}
+
 try {
     chrome.alarms.create('autoCleanCheck', {
-        periodInMinutes: 60 * 24, // 24小时
-        when: Date.now() + 60000 // 1分钟后首次执行
+        periodInMinutes: 60 * 24,
+        when: Date.now() + 60000
     });
 } catch (e) {
     console.error('创建定时任务失败:', e);
 }
 
-// 监听定时任务
 chrome.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === 'autoCleanCheck') {
         checkAutoClean();
     }
 });
 
-// 接收来自popup的消息
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     if (request.action === 'performClean') {
-        // 从popup接收清理请求
-        performManualClean(request.dataTypes).then(result => {
+        performManualClean(request.dataTypes, request.timeRange || 0).then(result => {
             sendResponse(result);
         });
-        return true; // 表示会异步发送响应
+        return true;
     } else if (request.action === 'estimateSize') {
-        // 估算清理大小
         const estimatedSize = calculateEstimatedSize(request.dataTypes);
         sendResponse({ size: estimatedSize });
+    } else if (request.action === 'performFullClean') {
+        performFullClean(request.timeRange || 0).then(result => {
+            sendResponse(result);
+        });
+        return true;
+    } else if (request.action === 'getWhitelist') {
+        getWhitelist().then(whitelist => {
+            sendResponse({ whitelist });
+        });
+        return true;
+    } else if (request.action === 'addToWhitelist') {
+        getWhitelist().then(whitelist => {
+            if (!whitelist.includes(request.domain)) {
+                whitelist.push(request.domain);
+                chrome.storage.local.set({ whitelist }, () => {
+                    sendResponse({ success: true, whitelist });
+                });
+            } else {
+                sendResponse({ success: false, message: '已在白名单中' });
+            }
+        });
+        return true;
+    } else if (request.action === 'removeFromWhitelist') {
+        getWhitelist().then(whitelist => {
+            const newWhitelist = whitelist.filter(d => d !== request.domain);
+            chrome.storage.local.set({ whitelist: newWhitelist }, () => {
+                sendResponse({ success: true, whitelist: newWhitelist });
+            });
+        });
+        return true;
     }
 });
