@@ -4,89 +4,169 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>深度缓存清理</title>
+    <title>深度缓存清理专家</title>
     <link rel="stylesheet" href="popup.css">
 </head>
 
 <body>
     <div class="container">
-        <!-- 清理选项 -->
-        <div class="clean-options">
+        <header class="header">
+            <div class="header-left">
+                <img src="icons/icon48.png" alt="Logo" class="logo">
+                <div class="header-text">
+                    <h1>深度缓存清理专家</h1>
+                    <p class="subtitle">v2.0.0</p>
+                </div>
+            </div>
+            <div class="header-right">
+                <button id="themeToggle" class="icon-btn" title="切换主题">
+                    <svg class="theme-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="5"/>
+                        <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+                    </svg>
+                </button>
+                <button id="settingsBtn" class="icon-btn" title="设置">
+                    <svg class="settings-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="3"/>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <section class="quick-actions">
+            <button id="quickCleanBtn" class="quick-action primary">
+                <span class="action-icon">⚡</span>
+                <span class="action-text">快速清理</span>
+            </button>
+            <button id="fullCleanBtn" class="quick-action secondary">
+                <span class="action-icon">🧹</span>
+                <span class="action-text">一键全清</span>
+            </button>
+        </section>
+
+        <section class="section">
+            <div class="section-header">
+                <h2 class="section-title">清理选项</h2>
+                <button id="selectAllBtn" class="text-btn">全选</button>
+            </div>
             <div class="clean-options">
                 <label class="option-item">
-                    <input type="checkbox" checked data-type="cache"> 缓存文件
+                    <input type="checkbox" checked data-type="cache">
+                    <div class="option-icon">💾</div>
+                    <div class="option-content">
+                        <span class="option-label">缓存文件</span>
+                        <span class="option-desc">浏览器缓存的图片、脚本等</span>
+                    </div>
                 </label>
                 <label class="option-item">
-                    <input type="checkbox" checked data-type="cookies"> Cookie
+                    <input type="checkbox" checked data-type="cookies">
+                    <div class="option-icon">🍪</div>
+                    <div class="option-content">
+                        <span class="option-label">Cookie</span>
+                        <span class="option-desc">网站登录状态、偏好设置</span>
+                    </div>
                 </label>
                 <label class="option-item">
-                    <input type="checkbox" data-type="history"> 浏览历史
+                    <input type="checkbox" data-type="history">
+                    <div class="option-icon">📜</div>
+                    <div class="option-content">
+                        <span class="option-label">浏览历史</span>
+                        <span class="option-desc">访问过的网站记录</span>
+                    </div>
                 </label>
                 <label class="option-item">
-                    <input type="checkbox" data-type="downloads"> 下载记录
+                    <input type="checkbox" data-type="downloads">
+                    <div class="option-icon">📥</div>
+                    <div class="option-content">
+                        <span class="option-label">下载记录</span>
+                        <span class="option-desc">文件下载历史记录</span>
+                    </div>
                 </label>
                 <label class="option-item">
-                    <input type="checkbox" checked data-type="localStorage"> Local Storage
+                    <input type="checkbox" checked data-type="localStorage">
+                    <div class="option-icon">📦</div>
+                    <div class="option-content">
+                        <span class="option-label">Local Storage</span>
+                        <span class="option-desc">网站本地存储数据</span>
+                    </div>
                 </label>
                 <label class="option-item">
-                    <input type="checkbox" checked data-type="sessionStorage"> Session Storage
+                    <input type="checkbox" checked data-type="sessionStorage">
+                    <div class="option-icon">🔄</div>
+                    <div class="option-content">
+                        <span class="option-label">Session Storage</span>
+                        <span class="option-desc">会话级临时存储</span>
+                    </div>
                 </label>
                 <label class="option-item">
-                    <input type="checkbox" checked data-type="indexedDB"> IndexedDB
+                    <input type="checkbox" checked data-type="indexedDB">
+                    <div class="option-icon">🗄️</div>
+                    <div class="option-content">
+                        <span class="option-label">IndexedDB</span>
+                        <span class="option-desc">大型客户端数据库</span>
+                    </div>
                 </label>
             </div>
-        </div>
+        </section>
 
-        <!-- 时间范围选择 -->
-        <div class="time-range">
-            <label for="timeRange">清理时间范围:</label>
-            <select id="timeRange">
-                <option value="900000">过去15分钟</option>
-                <option value="1800000">过去半小时</option>
-                <option value="86400000">过去24小时</option>
-                <option value="604800000">过去7天</option>
-                <option value="2592000000">过去30天</option>
-                <option value="0">所有时间</option>
-            </select>
-        </div>
-
-        <!-- 清理状态与操作 -->
-        <div class="action-area">
-            <button id="cleanBtn" class="clean-btn">开始清理</button>
-            <div id="status" class="status"></div>
-            <div id="sizeInfo" class="size-info"></div>
-        </div>
-
-        <!-- 统计信息 -->
-        <div class="stats">
-            <div class="stat-item">
-                <span class="stat-label">清理次数:</span>
-                <span id="cleanCount" class="stat-value">0</span>
-            </div>
-            <div class="stat-item">
-                <span class="stat-label">总释放空间:</span>
-                <span id="totalFreed" class="stat-value">0 B</span>
-            </div>
-            <div class="stat-item">
-                <span class="stat-label">上次清理:</span>
-                <span id="lastClean" class="stat-value">从未</span>
-            </div>
-        </div>
-
-        <!-- 设置区域 -->
-        <div class="settings">
-            <label class="setting-item">
-                <input type="checkbox" id="autoClean"> 启用自动清理
-            </label>
-            <div id="autoCleanOptions" class="auto-clean-options">
-                <label for="autoCleanInterval">自动清理间隔:</label>
-                <select id="autoCleanInterval">
-                    <option value="1">每天</option>
-                    <option value="7" selected>每周</option>
-                    <option value="30">每月</option>
+        <section class="section">
+            <h2 class="section-title">清理范围</h2>
+            <div class="time-range">
+                <select id="timeRange">
+                    <option value="900000">过去15分钟</option>
+                    <option value="1800000">过去半小时</option>
+                    <option value="86400000">过去24小时</option>
+                    <option value="604800000">过去7天</option>
+                    <option value="2592000000">过去30天</option>
+                    <option value="0" selected>所有时间</option>
                 </select>
             </div>
+        </section>
+
+        <div id="sizeInfo" class="size-info">
+            预计可清理: <span class="size-value">计算中...</span>
         </div>
+
+        <div id="progressContainer" class="progress-container hidden">
+            <div class="progress-bar">
+                <div id="progressFill" class="progress-fill"></div>
+            </div>
+            <div id="progressText" class="progress-text">准备中...</div>
+        </div>
+
+        <div id="status" class="status"></div>
+
+        <section class="section stats-section">
+            <h2 class="section-title">清理统计</h2>
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon">🔢</div>
+                    <div class="stat-value" id="cleanCount">0</div>
+                    <div class="stat-label">清理次数</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">💾</div>
+                    <div class="stat-value" id="totalFreed">0 B</div>
+                    <div class="stat-label">总释放</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">🕐</div>
+                    <div class="stat-value" id="lastClean">从未</div>
+                    <div class="stat-label">上次清理</div>
+                </div>
+            </div>
+        </section>
+
+        <section class="whitelist-preview">
+            <div class="section-header">
+                <h2 class="section-title">白名单</h2>
+                <button id="manageWhitelistBtn" class="text-btn">管理</button>
+            </div>
+            <div id="whitelistPreview" class="whitelist-tags">
+                <span class="empty-text">暂无白名单网站</span>
+            </div>
+        </section>
     </div>
     <script src="popup.js"></script>
 </body>
