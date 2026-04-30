@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>深度缓存清理专家 - 设置</title>
+    <link rel="stylesheet" href="options.css">
+</head>
+
+<body>
+    <div class="container">
+        <header class="header">
+            <h1>深度缓存清理专家</h1>
+            <p class="subtitle">设置与配置</p>
+        </header>
+
+        <section class="section">
+            <h2 class="section-title">网站白名单</h2>
+            <p class="section-desc">添加到白名单的网站，其缓存、Cookie等数据将不会被清理。</p>
+            
+            <div class="whitelist-controls">
+                <input type="text" id="whitelistInput" placeholder="输入网站域名 (例如: github.com" class="domain-input">
+                <button id="addDomainBtn" class="btn btn-primary">添加</button>
+            </div>
+
+            <div class="current-tab">
+                <button id="addCurrentTabBtn" class="btn btn-secondary">添加当前标签页</button>
+            </div>
+
+            <div class="whitelist-container">
+                <h3>白名单列表</h3>
+                <div id="whitelist" class="whitelist">
+                    <p class="empty-list">暂无白名单网站</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="section">
+            <h2 class="section-title">主题设置</h2>
+            <div class="theme-options">
+                <label class="theme-option">
+                    <input type="radio" name="theme" value="light" checked>
+                    <span class="theme-label">浅色主题</span>
+                </label>
+                <label class="theme-option">
+                    <input type="radio" name="theme" value="dark">
+                    <span class="theme-label">深色主题</span>
+                </label>
+                <label class="theme-option">
+                    <input type="radio" name="theme" value="auto">
+                    <span class="theme-label">跟随系统</span>
+                </label>
+            </div>
+        </section>
+
+        <section class="section">
+            <h2 class="section-title">自动清理设置</h2>
+            <div class="setting-item">
+                <label class="checkbox-label">
+                    <input type="checkbox" id="autoClean">
+                    <span>启用自动清理</span>
+                </label>
+                <div id="autoCleanOptions" class="auto-clean-options hidden">
+                    <label for="autoCleanInterval">自动清理间隔：</label>
+                    <select id="autoCleanInterval">
+                        <option value="1">每天</option>
+                        <option value="7" selected>每周</option>
+                        <option value="30">每月</option>
+                    </select>
+                </div>
+            </div>
+            <div class="setting-item">
+                <label class="checkbox-label">
+                    <input type="checkbox" id="notification">
+                    <span>清理完成后显示通知</span>
+                </label>
+            </div>
+        </section>
+
+        <section class="section">
+            <h2 class="section-title">清理统计</h2>
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon">🔄</div>
+                    <div class="stat-info">
+                        <div class="stat-value" id="statCleanCount">0</div>
+                        <div class="stat-label">清理次数</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">💾</div>
+                    <div class="stat-info">
+                        <div class="stat-value" id="statTotalFreed">0 B</div>
+                        <div class="stat-label">总释放空间</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">⏰</div>
+                    <div class="stat-info">
+                        <div class="stat-value" id="statLastClean">从未</div>
+                        <div class="stat-label">上次清理</div>
+                    </div>
+                </div>
+            </div>
+            <div class="clear-stats">
+                <button id="clearStatsBtn" class="btn btn-danger">清除统计数据</button>
+            </div>
+        </section>
+
+        <section class="section">
+            <h2 class="section-title">清理记录</h2>
+            <div id="cleanHistory" class="clean-history">
+                <p class="empty-list">暂无清理记录</p>
+            </div>
+        </section>
+    </div>
+    <script src="options.js"></script>
+</body>
+
+</html>
